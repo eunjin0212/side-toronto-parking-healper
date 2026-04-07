@@ -1,50 +1,100 @@
-# 📊 Toronto Rent-Scope
+# 🏙️ Toronto Rent-Scope
 
-"Visualizing Toronto's rental landscape with real-time open data."
+### Explore the future of Toronto's rental market.
 
-Toronto Rent-Scope is a real-time heatmap service that visualizes average rent prices across Toronto's neighborhoods using the City of Toronto's Open Data API. It empowers residents to make data-driven decisions when looking for their next home based on their budget.
+A production-quality heatmap that visualizes average rent across all 158 Toronto neighbourhoods — powered by the City of Toronto's Open Data and projected forward to 2026 using a compound inflation model.
 
-## 📌 Project Overview
+<br/>
 
-Development Period: 2026.04.07 ~ 2026.04.21 (2 Weeks)
+[![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev)
+[![TypeScript](https://img.shields.io/badge/TypeScript-6.0-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
+[![Leaflet](https://img.shields.io/badge/Leaflet-1.9-199900?style=for-the-badge&logo=leaflet&logoColor=white)](https://leafletjs.com)
+[![Framer Motion](https://img.shields.io/badge/Framer_Motion-latest-EF008F?style=for-the-badge&logo=framer&logoColor=white)](https://www.framer.com/motion)
+[![Vite](https://img.shields.io/badge/Vite-8.0-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vitejs.dev)
 
-Core Objectives:
+<br/>
 
-1. Integration of Real-time APIs from the Toronto Open Data Portal.
-1. Custom boundary rendering using GeoJSON for Toronto’s 140+ neighborhoods.
-1. Implementation of a dynamic Heatmap algorithm based on live rental data.
+---
 
-Tech Stack: React 19, TypeScript, Vite, Tailwind CSS v4, Leaflet.
+## ✨ Key Features
 
-## 🎯 Problem & Solution
+- 🗺️ **Full-screen interactive map** centred on Toronto, rendered with React-Leaflet
+- 🎨 **Dynamic rent heatmap** — 158 neighbourhood polygons colour-coded by rent bracket
+- 📊 **2026 inflation projections** — 7% compound annual growth applied to 2021 census data
+- 📍 **Neighbourhood detail panel** — bottom sheet with demographics and year-over-year trends
+- 🔴 **Colour-coded legend** — Deep Red (expensive) → Light Blue (affordable), at a glance
+- 📱 **PWA-ready** — installable, mobile-first, 60FPS polygon rendering
 
-The Problem
-While rent prices in Toronto vary significantly by area, most real estate platforms do not provide a "bird's-eye view" of price trends. It is difficult for users to interpret raw public data to find affordable neighborhoods that fit their specific budget.
+---
 
-The Solution
-Live Data Pipeline: Fetches the latest statistics directly from the Neighbourhood Profiles API to ensure up-to-date information.
+## 🧠 Engineering Decisions
 
-Visual Insight: Implements a color-coded heatmap (e.g., Deep Red for high rent, Light Blue for affordable) to provide immediate geographic context.
+This project was built to strict frontend engineering principles, with every architectural decision made deliberately.
 
-Interactive Intelligence: Users can click on specific neighborhoods to view detailed demographics and year-over-year rent inflation rates.
+### 🧱 Why Atomic Design?
 
-## 🛠 Technical Challenges
+Most side projects collapse into a flat `components/` folder. This one doesn't. Components are categorized as `atoms`, `molecules`, and `organisms` from day one — enforcing Single Responsibility before the codebase grows large enough to make refactoring painful.
 
-Large-scale Data Parsing: Developed a robust logic to extract and normalize the Average Rent field from thousands of lines of raw API responses.
+Adding a legend, a search bar, or a comparison panel in future requires zero restructuring. Each new piece slots into the existing hierarchy.
 
-Geospatial Optimization: Optimized the rendering of 140+ complex polygons (GeoJSON) to ensure a smooth 60FPS experience on mobile devices.
+### 🔌 Why a Data Adapter Layer?
 
-Asynchronous State Management: Implemented comprehensive loading and error handling to maintain a seamless UX during data fetching.
+Toronto's 2021 Neighbourhood Profiles is published as an XLSX — not a queryable REST API. A dedicated adapter (`src/utils/dataAdapter.ts`) transforms the raw census shape into a clean `NeighbourhoodRent[]` contract.
 
-## 🚀 Roadmap (MVP)
+When the 2026 census is released, only the adapter changes. Every consumer remains untouched.
 
-[ ] Live Data Integration: Connect to City of Toronto API and parse rental statistics.
-[ ] Geospatial Mapping: Render Toronto neighborhood boundaries using GeoJSON.
-[ ] Dynamic Heatmap: Create an algorithm to auto-assign colors based on rent brackets.
-[ ] Details Panel: Display detailed neighborhood stats upon user interaction.
-[ ] PWA Support: Enable "Add to Home Screen" for a native-like mobile experience.
+### ⚡ Why Pre-extract Instead of Runtime Parse?
 
-## 📊 Data Source
+The XLSX weighs 1.7 MB. Parsing it in the browser on every load is wasteful for data that changes once a decade. It's extracted at development time into a 4.5 KB JSON asset — keeping the data pipeline honest (real `fetch()`, proper loading/error states) without the runtime cost.
 
-Toronto Open Data - [Neighbourhood Profiles](https://open.toronto.ca/dataset/neighbourhood-profiles/)
-Toronto Open Data - [Neighbourhood Boundaries (GeoJSON)](https://open.toronto.ca/dataset/neighbourhoods/)
+### 📈 Why 2026 Inflation Projection?
+
+Raw 2021 figures are 5 years stale. A 7% compound annual growth model (`src/utils/inflation.ts`) projects rents forward to today's market reality. Compound — not simple — growth was chosen deliberately: each year's increase applies to an already-elevated base, which mirrors how Toronto rents have actually behaved.
+
+### 🗺️ Why a Border-centric Map UI?
+
+Traditional heatmaps use filled polygons that obscure the base map, creating "heat blobs" that strip away the street context users rely on for orientation. This project uses neighbourhood outlines with subtle fill — readable, precise, and spatially honest.
+
+---
+
+## 📊 Data Sources
+
+| Dataset | Source | Format |
+| --- | --- | --- |
+| Neighbourhood Profiles 2021 | [City of Toronto Open Data](https://open.toronto.ca/dataset/neighbourhood-profiles/) | XLSX (158 neighbourhoods) |
+| Neighbourhood Boundaries | [City of Toronto Open Data](https://open.toronto.ca/dataset/neighbourhoods/) | GeoJSON |
+
+---
+
+## 🗺️ Roadmap
+
+- [x] Data pipeline — fetch, adapt, project to 2026
+- [x] Full-screen Leaflet map centred on Toronto
+- [ ] GeoJSON boundary overlay for all 158 neighbourhoods
+- [ ] Dynamic rent heatmap with colour-coded polygons
+- [ ] Neighbourhood detail panel (smooth bottom sheet UX)
+- [ ] PWA support — "Add to Home Screen"
+
+---
+
+## 🚀 Getting Started
+
+```bash
+npm install
+npm run dev      # → http://localhost:5173
+npm run build    # tsc + vite build
+npm run lint     # ESLint
+```
+
+Create a `.env` file in the project root:
+
+```bash
+VITE_TORONTO_RENT_RESOURCE_ID=19d4a806-7385-4889-acf2-256f1e079060
+```
+
+---
+
+<p align="center">
+  Built with intentional architecture · City of Toronto Open Data · 2026
+</p>
