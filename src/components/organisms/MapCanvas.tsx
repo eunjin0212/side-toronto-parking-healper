@@ -4,30 +4,45 @@ import type { Layer, PathOptions, LeafletMouseEvent } from 'leaflet';
 import type { Feature, FeatureCollection } from 'geojson';
 import 'leaflet/dist/leaflet.css';
 import { useNeighbourhoodBoundaries } from '../../hooks/useNeighbourhoodBoundaries';
-import { getRentColor } from '../../utils/rentColor';
 import type { RentData } from '../../types/rent';
-
-interface MapCanvasProps {
-  rentData: RentData[];
-  onNeighbourhoodSelect: (neighbourhood: RentData | null) => void;
-}
 
 // Toronto city centre coordinates
 const TORONTO_CENTER: [number, number] = [43.7182, -79.3777];
 const DEFAULT_ZOOM = 11;
 
-const BASE_STYLE: PathOptions = {
-  weight: 1,
-  opacity: 0.7,
-  color: '#555',
-  fillOpacity: 0.65,
-};
+// ── Colour tiers ────────────────────────────────────────────────────────────
+const TIER_RED    = '#EF4444'; // > $3,500
+const TIER_ORANGE = '#F59E0B'; // $2,500 – $3,500
+const TIER_GREEN  = '#10B981'; // < $2,500
+const TIER_GREY   = '#6B7280'; // no data
 
-const HOVER_STYLE: PathOptions = {
-  weight: 2.5,
+function rentTierColor(rentValue: number): string {
+  if (rentValue > 3500) return TIER_RED;
+  if (rentValue >= 2500) return TIER_ORANGE;
+  return TIER_GREEN;
+}
+
+/**
+ * Returns a Leaflet PathOptions object whose fill colour is determined by the
+ * 2026 estimated rent tier: green → orange → red.
+ */
+function getBorderStyle(rentValue: number): PathOptions {
+  const fill = rentTierColor(rentValue);
+  return {
+    fillColor: fill,
+    fillOpacity: 0.72,
+    color: 'rgba(255,255,255,0.18)',
+    weight: 1,
+    opacity: 1,
+  };
+}
+
+const NO_DATA_STYLE: PathOptions = {
+  fillColor: TIER_GREY,
+  fillOpacity: 0.25,
+  color: 'rgba(255,255,255,0.10)',
+  weight: 1,
   opacity: 1,
-  color: '#222',
-  fillOpacity: 0.85,
 };
 
 /** Strips dots, hyphens, and apostrophes so names match across the two datasets. */
@@ -39,53 +54,81 @@ function normalizeName(name: string): string {
     .trim();
 }
 
+interface MapCanvasProps {
+  rentData: RentData[];
+  onNeighbourhoodSelect: (neighbourhood: RentData | null) => void;
+}
+
 export function MapCanvas({ rentData, onNeighbourhoodSelect }: MapCanvasProps) {
   const { geojson } = useNeighbourhoodBoundaries();
 
-  // Build a fast lookup: normalized name → RentData
+  // Fast lookup: normalized name → RentData
   const rentLookup = useMemo(() => {
     const map = new Map<string, RentData>();
     rentData.forEach(d => map.set(normalizeName(d.neighbourhood), d));
     return map;
   }, [rentData]);
 
-  // Keep a ref to the last highlighted layer so we can reset it on mouseout
   const highlightedRef = useRef<Layer | null>(null);
 
-  function getStyle(feature?: Feature): PathOptions {
+  function getFeatureStyle(feature?: Feature): PathOptions {
     const name: string = feature?.properties?.AREA_NAME ?? '';
     const rentInfo = rentLookup.get(normalizeName(name));
-    return {
-      ...BASE_STYLE,
-      fillColor: rentInfo ? getRentColor(rentInfo.estimatedRent2026) : '#aaa',
-    };
+    return rentInfo ? getBorderStyle(rentInfo.estimatedRent2026) : NO_DATA_STYLE;
   }
 
   function onEachFeature(feature: Feature, layer: Layer) {
     const name: string = feature.properties?.AREA_NAME ?? '';
     const rentInfo = rentLookup.get(normalizeName(name));
 
+    // ── Tooltip ───────────────────────────────────────────────────────────
+    if (rentInfo) {
+      const valueColor = rentTierColor(rentInfo.estimatedRent2026);
+      const html = `
+        <div class="rent-tooltip-inner">
+          <p class="rent-tooltip-name">${name}</p>
+          <p class="rent-tooltip-value" style="color:${valueColor}">
+            $${rentInfo.estimatedRent2026.toLocaleString()}
+          </p>
+          <p class="rent-tooltip-label">2026 EST. RENT / MO</p>
+        </div>`;
+      (layer as unknown as { bindTooltip: (html: string, opts: object) => void })
+        .bindTooltip(html, {
+          sticky: true,
+          opacity: 1,
+          className: 'rent-tooltip',
+        });
+    }
+
+    // ── Interactions ──────────────────────────────────────────────────────
     layer.on({
-      click: () => {
-        onNeighbourhoodSelect(rentInfo ?? null);
-      },
+      click: () => onNeighbourhoodSelect(rentInfo ?? null),
+
       mouseover: (e: LeafletMouseEvent) => {
-        const target = e.target as { setStyle: (s: PathOptions) => void; bringToFront: () => void };
-        // Reset previously highlighted layer
+        const target = e.target as {
+          setStyle: (s: PathOptions) => void;
+          bringToFront: () => void;
+        };
         if (highlightedRef.current && highlightedRef.current !== layer) {
-          const prev = highlightedRef.current as unknown as { setStyle: (s: PathOptions) => void; feature?: Feature };
-          prev.setStyle(getStyle(prev.feature));
+          const prev = highlightedRef.current as unknown as {
+            setStyle: (s: PathOptions) => void;
+            feature?: Feature;
+          };
+          prev.setStyle(getFeatureStyle(prev.feature));
         }
         target.setStyle({
-          ...HOVER_STYLE,
-          fillColor: rentInfo ? getRentColor(rentInfo.estimatedRent2026) : '#aaa',
+          ...(rentInfo ? getBorderStyle(rentInfo.estimatedRent2026) : NO_DATA_STYLE),
+          fillOpacity: 0.92,
+          color: 'rgba(255,255,255,0.55)',
+          weight: 2,
         });
         target.bringToFront();
         highlightedRef.current = layer;
       },
+
       mouseout: (e: LeafletMouseEvent) => {
-        const target = e.target as { setStyle: (s: PathOptions) => void };
-        target.setStyle(getStyle(feature));
+        (e.target as { setStyle: (s: PathOptions) => void })
+          .setStyle(getFeatureStyle(feature));
         highlightedRef.current = null;
       },
     });
@@ -106,7 +149,7 @@ export function MapCanvas({ rentData, onNeighbourhoodSelect }: MapCanvasProps) {
         <GeoJSON
           key={rentData.length}
           data={geojson as FeatureCollection}
-          style={getStyle}
+          style={getFeatureStyle}
           onEachFeature={onEachFeature}
         />
       )}
