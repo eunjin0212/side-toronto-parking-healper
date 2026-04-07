@@ -9,4 +9,13 @@ export default defineConfig({
     react(),
     tailwindcss(),
   ],
+  server: {
+    proxy: {
+      '/toronto-api': {
+        target: 'https://ckan0.cf.opendata.inter.prod-toronto.ca',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/toronto-api/, ''),
+      },
+    },
+  },
 })
