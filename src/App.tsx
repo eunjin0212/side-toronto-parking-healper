@@ -14,14 +14,11 @@ function App() {
     }
 
     console.log(`[useRentData] ${data.length} neighbourhoods loaded`);
-    data.slice(0, 5).forEach(({ name, avgRent2021, projectedRent2026 }) => {
-      console.log(`${name} — 2021: $${avgRent2021}/mo  →  2026 est: $${projectedRent2026}/mo`);
-    });
     console.table(
-      data.slice(0, 10).map(({ name, avgRent2021, projectedRent2026 }) => ({
-        Neighbourhood: name,
+      data.slice(0, 10).map(({ neighbourhood, avgRent2021, estimatedRent2026 }) => ({
+        Neighbourhood: neighbourhood,
         '2021 Avg Rent': `$${avgRent2021}`,
-        '2026 Projected (+7%/yr)': `$${projectedRent2026}`,
+        '2026 Estimate (7% CAGR)': `$${estimatedRent2026}`,
       })),
     );
   }, [data, loading, error]);
