@@ -136,6 +136,52 @@ Map style updates are applied **imperatively** via Leaflet's `layer.setStyle()` 
 
 ---
 
+### 🚨 Challenge: Handling Extreme Outliers in Projected Data
+
+#### The Edge Case
+
+A static price-range slider with a hardcoded ceiling of `$5,000` silently clipped high-value neighbourhoods from the map. When the unit filter was set to **3+ Bedrooms** and the year to **2026**, the compound inflation model projected several premium neighbourhoods above the $5,000 ceiling. These features received no effective-rent match, fell outside the slider range, and were rendered as featureless grey polygons — indistinguishable from neighbourhoods with missing census data.
+
+This was a silent failure: no console error, no UI warning, just a grey patch where a deep-red polygon should have been. The data was correct; the filter contract was wrong.
+
+#### Root Cause: Static Ceiling Against a Dynamic Distribution
+
+The slider's `max={5000}` was calibrated against 2021 single-bedroom averages — the lowest-value configuration in the dataset. It was never revisited as the filter matrix expanded to include 3BR+ units at 2026 projections (a 1.70× multiplier applied on top of a 7% CAGR over five years). The effective-rent ceiling for that configuration reached approximately **$7,500** in the most expensive neighbourhoods, leaving a 50% blind spot above the slider's range.
+
+#### The Solution: Data-Driven Ceiling Computation
+
+The fix replaces the hardcoded constant with a ceiling derived from the live dataset on every filter change:
+
+```ts
+// App.tsx — recomputes only when year or unitType changes
+const maxEffectiveRent = useMemo(() => {
+  if (!data.length) return 5000;
+  const peak = Math.max(
+    ...data.map(d => getEffectiveRent(d, { year, unitType, priceRange: [0, Infinity] })),
+  );
+  return Math.ceil(peak / 500) * 500; // round up to nearest $500
+}, [data, year, unitType]);
+
+// Reset slider ceiling automatically when the ceiling changes
+useEffect(() => {
+  setFilters(prev => ({
+    ...prev,
+    priceRange: [prev.priceRange[0], maxEffectiveRent],
+  }));
+}, [maxEffectiveRent]);
+```
+
+`maxEffectiveRent` is then passed as the slider's `max` prop. The label shows `$X+` when the upper thumb sits at the ceiling, communicating to the user that this represents *all values above this point* — not a hard cutoff.
+
+#### Principles Applied
+
+- **Outlier Handling** — premium neighbourhoods are treated as valid data, not edge cases to be silently excluded
+- **Contract Integrity** — the slider's range contract is kept honest: the ceiling always covers 100% of the visible dataset for the active filter configuration
+- **Progressive Disclosure** — the `$X,000+` label on the upper thumb signals an open-ended range without requiring the user to understand the underlying data distribution
+- **Memoised Derivation** — the ceiling recomputes in O(n) time only when `year` or `unitType` changes, not on every slider interaction, keeping the render path cheap
+
+---
+
 ## 📊 Data Sources
 
 | Dataset | Source | Format |

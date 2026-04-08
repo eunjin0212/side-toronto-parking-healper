@@ -8,6 +8,8 @@ import { PriceRangeSlider } from '../molecules/PriceRangeSlider';
 
 interface FilterBarProps {
   filters: Filters;
+  /** Dataset ceiling for the active year + unit type, rounded to nearest $500. */
+  maxRent: number;
   onChange: (filters: Filters) => void;
 }
 
@@ -19,7 +21,7 @@ const GLASS = {
   boxShadow: '0 2px 24px rgba(0,0,0,0.09), 0 1px 0 rgba(0,0,0,0.05)',
 } as const;
 
-export function FilterBar({ filters, onChange }: FilterBarProps) {
+export function FilterBar({ filters, maxRent, onChange }: FilterBarProps) {
   const [low, high] = filters.priceRange;
 
   return (
@@ -94,12 +96,12 @@ export function FilterBar({ filters, onChange }: FilterBarProps) {
         {/* ── Price range ───────────────────────────────────────────────── */}
         <FilterGroup
           icon={SlidersHorizontal}
-          label={`Price  $${low.toLocaleString()} – $${high === 5000 ? '5,000+' : high.toLocaleString()}`}
+          label={`Price  $${low.toLocaleString()} – $${high >= maxRent ? `${high.toLocaleString()}+` : high.toLocaleString()}`}
         >
           <div className="w-48">
             <PriceRangeSlider
               min={0}
-              max={5000}
+              max={maxRent}
               value={filters.priceRange}
               onChange={r => onChange({ ...filters, priceRange: r })}
             />
