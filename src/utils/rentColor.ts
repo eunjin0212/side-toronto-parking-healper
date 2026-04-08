@@ -1,14 +1,20 @@
-/** Approximate 2026 rent range across Toronto neighbourhoods (CAD/month) */
-const MIN_RENT = 1100;
-const MAX_RENT = 2700;
+export const TIER_RED    = '#EF4444'; // > $3,500
+export const TIER_ORANGE = '#F59E0B'; // $2,500 – $3,500
+export const TIER_GREEN  = '#10B981'; // < $2,500
 
 /**
- * Maps a 2026 estimated monthly rent to a fill colour using a green→yellow→red
- * heat scale. Used for the choropleth map layer.
+ * Returns the visual tier colour for a 2026 estimated rent value.
+ * Matches the choropleth map palette so UI components stay in sync.
  */
-export function getRentColor(rent: number): string {
-  const t = Math.max(0, Math.min(1, (rent - MIN_RENT) / (MAX_RENT - MIN_RENT)));
-  // hue: 120° (green) → 60° (yellow) → 0° (red)
-  const hue = Math.round(120 * (1 - t));
-  return `hsl(${hue}, 75%, 42%)`;
+export function rentTierColor(rentValue: number): string {
+  if (rentValue > 3500) return TIER_RED;
+  if (rentValue >= 2500) return TIER_ORANGE;
+  return TIER_GREEN;
+}
+
+/** Human-readable tier label for a given rent value. */
+export function rentTierLabel(rentValue: number): string {
+  if (rentValue > 3500) return 'High';
+  if (rentValue >= 2500) return 'Mid';
+  return 'Low';
 }

@@ -4,23 +4,14 @@ import type { Layer, PathOptions, LeafletMouseEvent } from 'leaflet';
 import type { Feature, FeatureCollection } from 'geojson';
 import 'leaflet/dist/leaflet.css';
 import { useNeighbourhoodBoundaries } from '../../hooks/useNeighbourhoodBoundaries';
+import { rentTierColor } from '../../utils/rentColor';
 import type { RentData } from '../../types/rent';
 
 // Toronto city centre coordinates
 const TORONTO_CENTER: [number, number] = [43.7182, -79.3777];
 const DEFAULT_ZOOM = 11;
 
-// ── Colour tiers ────────────────────────────────────────────────────────────
-const TIER_RED    = '#EF4444'; // > $3,500
-const TIER_ORANGE = '#F59E0B'; // $2,500 – $3,500
-const TIER_GREEN  = '#10B981'; // < $2,500
-const TIER_GREY   = '#6B7280'; // no data
-
-function rentTierColor(rentValue: number): string {
-  if (rentValue > 3500) return TIER_RED;
-  if (rentValue >= 2500) return TIER_ORANGE;
-  return TIER_GREEN;
-}
+const TIER_GREY = '#6B7280'; // no data
 
 /**
  * Returns a Leaflet PathOptions object whose fill colour is determined by the
