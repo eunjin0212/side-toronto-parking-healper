@@ -7,10 +7,17 @@ export interface Filters {
   priceRange: [number, number];
 }
 
+/**
+ * Hard cap for the price-range slider. Any effective rent at or above this
+ * value is treated as a single "High-Premium" category — always coloured
+ * Deep Red and always included when the slider's upper thumb is at the cap.
+ */
+export const PRICE_CAP = 5_000;
+
 export const DEFAULT_FILTERS: Filters = {
   year: 2026,
   unitType: '1br',
-  priceRange: [0, 5000],
+  priceRange: [0, PRICE_CAP],
 };
 
 /** Multipliers are relative to 1BR average (the census baseline). */

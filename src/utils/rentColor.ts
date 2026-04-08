@@ -1,4 +1,5 @@
 import type { UnitType } from '../types/filters';
+import { PRICE_CAP } from '../types/filters';
 
 export const TIER_RED    = '#EF4444';
 export const TIER_ORANGE = '#F59E0B';
@@ -20,8 +21,14 @@ export const TIER_THRESHOLDS: Record<UnitType, { orange: number; red: number }> 
   '3br':  { orange: 4000, red: 5200 },
 };
 
-/** Colour tier for a rent value relative to its unit type. */
+/**
+ * Colour tier for a rent value relative to its unit type.
+ * Values at or above PRICE_CAP short-circuit to Deep Red unconditionally —
+ * they belong to the consolidated "High-Premium" category regardless of the
+ * per-unit thresholds.
+ */
 export function rentTierColor(rentValue: number, unitType: UnitType = '1br'): string {
+  if (rentValue >= PRICE_CAP) return TIER_RED;
   const { orange, red } = TIER_THRESHOLDS[unitType];
   if (rentValue >= red)    return TIER_RED;
   if (rentValue >= orange) return TIER_ORANGE;
@@ -30,6 +37,7 @@ export function rentTierColor(rentValue: number, unitType: UnitType = '1br'): st
 
 /** Human-readable tier label relative to unit type. */
 export function rentTierLabel(rentValue: number, unitType: UnitType = '1br'): string {
+  if (rentValue >= PRICE_CAP) return 'High';
   const { orange, red } = TIER_THRESHOLDS[unitType];
   if (rentValue >= red)    return 'High';
   if (rentValue >= orange) return 'Mid';

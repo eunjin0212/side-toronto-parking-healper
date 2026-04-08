@@ -1,19 +1,28 @@
 import type { RentData } from '../types/rent';
 import type { Filters } from '../types/filters';
-import { UNIT_MULTIPLIERS } from '../types/filters';
+import { UNIT_MULTIPLIERS, PRICE_CAP } from '../types/filters';
 
 /**
  * Returns the adjusted monthly rent for a neighbourhood given the active
  * year and unit-type filters. Unit multipliers are relative to 1BR.
  */
-export function getEffectiveRent(rentData: RentData, filters: Filters): number {
+export function getEffectiveRent(rentData: RentData, filters: Pick<Filters, 'year' | 'unitType'>): number {
   const base =
     filters.year === 2021 ? rentData.avgRent2021 : rentData.estimatedRent2026;
   return Math.round(base * UNIT_MULTIPLIERS[filters.unitType]);
 }
 
-/** True when the neighbourhood's effective rent falls inside the slider range. */
+/**
+ * True when the neighbourhood's effective rent falls inside the slider range.
+ *
+ * Logic cap: when the upper thumb is at PRICE_CAP, rents at or above that
+ * value are always considered in-range. This prevents premium neighbourhoods
+ * from being silently filtered to grey — they consolidate into the Deep Red
+ * "High-Premium" tier instead of disappearing from the map.
+ */
 export function isInPriceRange(rentData: RentData, filters: Filters): boolean {
   const rent = getEffectiveRent(rentData, filters);
-  return rent >= filters.priceRange[0] && rent <= filters.priceRange[1];
+  const [min, max] = filters.priceRange;
+  if (max >= PRICE_CAP && rent >= PRICE_CAP) return true;
+  return rent >= min && rent <= max;
 }

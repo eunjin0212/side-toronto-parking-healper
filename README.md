@@ -136,49 +136,58 @@ Map style updates are applied **imperatively** via Leaflet's `layer.setStyle()` 
 
 ---
 
-### 🚨 Challenge: Handling Extreme Outliers in Projected Data
+### 🚨 Challenge: Handling Value Outliers via Logic Caps
 
 #### The Edge Case
 
-A static price-range slider with a hardcoded ceiling of `$5,000` silently clipped high-value neighbourhoods from the map. When the unit filter was set to **3+ Bedrooms** and the year to **2026**, the compound inflation model projected several premium neighbourhoods above the $5,000 ceiling. These features received no effective-rent match, fell outside the slider range, and were rendered as featureless grey polygons — indistinguishable from neighbourhoods with missing census data.
+When the unit-type filter is set to **3+ Bedrooms** and the year to **2026**, the compound inflation model projects several premium neighbourhoods above `$5,000/mo` — the natural upper bound of the price slider. A naïve range check (`rent >= min && rent <= max`) classified these neighbourhoods as *out of range* and rendered them as featureless grey polygons, indistinguishable from areas with missing census data.
 
-This was a silent failure: no console error, no UI warning, just a grey patch where a deep-red polygon should have been. The data was correct; the filter contract was wrong.
+This was a silent data-loss failure: no console error, no broken UI — just deep-red zones quietly disappearing from the map. The underlying data was accurate; the filter contract was wrong.
 
-#### Root Cause: Static Ceiling Against a Dynamic Distribution
+#### Root Cause: Closed-Interval Filtering Against an Open-Ended Distribution
 
-The slider's `max={5000}` was calibrated against 2021 single-bedroom averages — the lowest-value configuration in the dataset. It was never revisited as the filter matrix expanded to include 3BR+ units at 2026 projections (a 1.70× multiplier applied on top of a 7% CAGR over five years). The effective-rent ceiling for that configuration reached approximately **$7,500** in the most expensive neighbourhoods, leaving a 50% blind spot above the slider's range.
+Projected rents follow a skewed distribution with a long right tail. A closed-interval filter works correctly for the bulk of the dataset but becomes destructive at the boundary: the moment an effective rent exceeds `max`, it is excluded entirely. There is no category for "very expensive" — only "in range" or "invisible".
 
-#### The Solution: Data-Driven Ceiling Computation
+#### The Solution: Logic Cap at `PRICE_CAP = $5,000`
 
-The fix replaces the hardcoded constant with a ceiling derived from the live dataset on every filter change:
+Rather than expanding the slider to chase the tail, `$5,000` is formalised as a **hard cap** — a single named constant that all three subsystems read from:
 
 ```ts
-// App.tsx — recomputes only when year or unitType changes
-const maxEffectiveRent = useMemo(() => {
-  if (!data.length) return 5000;
-  const peak = Math.max(
-    ...data.map(d => getEffectiveRent(d, { year, unitType, priceRange: [0, Infinity] })),
-  );
-  return Math.ceil(peak / 500) * 500; // round up to nearest $500
-}, [data, year, unitType]);
-
-// Reset slider ceiling automatically when the ceiling changes
-useEffect(() => {
-  setFilters(prev => ({
-    ...prev,
-    priceRange: [prev.priceRange[0], maxEffectiveRent],
-  }));
-}, [maxEffectiveRent]);
+// types/filters.ts
+export const PRICE_CAP = 5_000;
 ```
 
-`maxEffectiveRent` is then passed as the slider's `max` prop. The label shows `$X+` when the upper thumb sits at the ceiling, communicating to the user that this represents *all values above this point* — not a hard cutoff.
+**Filter logic** — `isInPriceRange` treats the cap as an open upper bound: any rent at or above `PRICE_CAP` is in range when the slider's upper thumb is at the cap.
+
+```ts
+// utils/rentFilter.ts
+export function isInPriceRange(rentData: RentData, filters: Filters): boolean {
+  const rent = getEffectiveRent(rentData, filters);
+  const [min, max] = filters.priceRange;
+  if (max >= PRICE_CAP && rent >= PRICE_CAP) return true; // open upper bound
+  return rent >= min && rent <= max;
+}
+```
+
+**Colour logic** — `rentTierColor` short-circuits to Deep Red before consulting per-unit thresholds, so every above-cap neighbourhood burns the same colour regardless of unit type.
+
+```ts
+// utils/rentColor.ts
+export function rentTierColor(rentValue: number, unitType: UnitType = '1br'): string {
+  if (rentValue >= PRICE_CAP) return TIER_RED; // High-Premium cap
+  const { orange, red } = TIER_THRESHOLDS[unitType];
+  // … per-unit threshold checks follow
+}
+```
+
+**Slider UX** — the upper thumb label reads `$5,000+` when at the cap, explicitly communicating that the selection is open-ended.
 
 #### Principles Applied
 
-- **Outlier Handling** — premium neighbourhoods are treated as valid data, not edge cases to be silently excluded
-- **Contract Integrity** — the slider's range contract is kept honest: the ceiling always covers 100% of the visible dataset for the active filter configuration
-- **Progressive Disclosure** — the `$X,000+` label on the upper thumb signals an open-ended range without requiring the user to understand the underlying data distribution
-- **Memoised Derivation** — the ceiling recomputes in O(n) time only when `year` or `unitType` changes, not on every slider interaction, keeping the render path cheap
+- **Value Outlier Handling** — high-value data points are consolidated into a named "High-Premium" category rather than being silently excluded
+- **Open-Ended Boundary Semantics** — the filter's upper bound is treated as inclusive-and-open when at the cap, matching user intent ("show everything expensive") over strict interval arithmetic
+- **Single Source of Truth** — `PRICE_CAP` is defined once and imported by the filter, colour, and UI layers; changing the threshold in one place propagates everywhere
+- **Progressive Disclosure** — the `$5,000+` label communicates the open-ended contract without requiring users to understand the underlying data distribution
 
 ---
 

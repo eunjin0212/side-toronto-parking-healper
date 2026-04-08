@@ -1,15 +1,13 @@
 import { motion } from 'framer-motion';
 import { Calendar, Home, SlidersHorizontal } from 'lucide-react';
 import type { Filters, Year, UnitType } from '../../types/filters';
-import { UNIT_OPTIONS } from '../../types/filters';
+import { UNIT_OPTIONS, PRICE_CAP } from '../../types/filters';
 import { TIER_GREEN, TIER_ORANGE, TIER_RED, TIER_THRESHOLDS } from '../../utils/rentColor';
 import { FilterGroup } from '../molecules/FilterGroup';
 import { PriceRangeSlider } from '../molecules/PriceRangeSlider';
 
 interface FilterBarProps {
   filters: Filters;
-  /** Dataset ceiling for the active year + unit type, rounded to nearest $500. */
-  maxRent: number;
   onChange: (filters: Filters) => void;
 }
 
@@ -21,7 +19,7 @@ const GLASS = {
   boxShadow: '0 2px 24px rgba(0,0,0,0.09), 0 1px 0 rgba(0,0,0,0.05)',
 } as const;
 
-export function FilterBar({ filters, maxRent, onChange }: FilterBarProps) {
+export function FilterBar({ filters, onChange }: FilterBarProps) {
   const [low, high] = filters.priceRange;
 
   return (
@@ -96,12 +94,12 @@ export function FilterBar({ filters, maxRent, onChange }: FilterBarProps) {
         {/* ── Price range ───────────────────────────────────────────────── */}
         <FilterGroup
           icon={SlidersHorizontal}
-          label={`Price  $${low.toLocaleString()} – $${high >= maxRent ? `${high.toLocaleString()}+` : high.toLocaleString()}`}
+          label={`Price  $${low.toLocaleString()} – $${high >= PRICE_CAP ? `${PRICE_CAP.toLocaleString()}+` : high.toLocaleString()}`}
         >
           <div className="w-48">
             <PriceRangeSlider
               min={0}
-              max={maxRent}
+              max={PRICE_CAP}
               value={filters.priceRange}
               onChange={r => onChange({ ...filters, priceRange: r })}
             />
