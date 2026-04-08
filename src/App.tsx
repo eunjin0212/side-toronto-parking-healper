@@ -30,11 +30,6 @@ function filtersFromURL(): Filters {
     ];
   }
 
-  const rate = Number(p.get('rate'));
-  if (!isNaN(rate) && p.has('rate') && rate >= -5 && rate <= 10) {
-    filters.growthRate = rate;
-  }
-
   return filters;
 }
 
@@ -44,11 +39,10 @@ function syncURL(filters: Filters, neighbourhood: RentData | null) {
   p.set('unitType', filters.unitType);
   p.set('priceMin', String(filters.priceRange[0]));
   p.set('priceMax', String(filters.priceRange[1]));
-  p.set('rate', String(filters.growthRate));
   if (neighbourhood) p.set('hood', neighbourhood.neighbourhood);
-  const newSearch = `?${p.toString()}`;
-  if (window.location.search !== newSearch) {
-    window.history.replaceState(null, '', newSearch);
+  const next = `?${p.toString()}`;
+  if (window.location.search !== next) {
+    window.history.replaceState(null, '', next);
   }
 }
 

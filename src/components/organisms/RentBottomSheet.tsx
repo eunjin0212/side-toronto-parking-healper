@@ -26,14 +26,12 @@ const UNIT_LABEL: Record<UnitType, string> = {
   studio: 'Studio', '1br': '1 Bedroom', '2br': '2 Bedrooms', '3br': '3+ Bedrooms',
 };
 
-/** Effective rent using 2021 baseline (no growth). */
-function baseRent(avgRent2021: number, unitType: UnitType): number {
+function rent2021(avgRent2021: number, unitType: UnitType): number {
   return Math.round(avgRent2021 * UNIT_MULTIPLIERS[unitType]);
 }
 
-/** Effective rent using the user-defined annual growth rate for 2026. */
-function projectedRent(avgRent2021: number, unitType: UnitType, growthRate: number): number {
-  return Math.round(calculate2026Rent(avgRent2021, growthRate / 100) * UNIT_MULTIPLIERS[unitType]);
+function rent2026(avgRent2021: number, unitType: UnitType): number {
+  return Math.round(calculate2026Rent(avgRent2021) * UNIT_MULTIPLIERS[unitType]);
 }
 
 export function RentBottomSheet({ neighbourhood, filters, onClose }: RentBottomSheetProps) {
@@ -54,18 +52,18 @@ export function RentBottomSheet({ neighbourhood, filters, onClose }: RentBottomS
           }}
           className="fixed bottom-0 left-0 right-0 z-[1000] cursor-grab active:cursor-grabbing"
           style={{
-            background: 'rgba(255, 255, 255, 0.80)',
+            background: 'rgba(255, 255, 255, 0.88)',
             backdropFilter: 'blur(28px) saturate(180%)',
             WebkitBackdropFilter: 'blur(28px) saturate(180%)',
-            borderRadius: '24px 24px 0 0',
+            borderRadius: '20px 20px 0 0',
             borderTop: '1px solid rgba(255, 255, 255, 0.65)',
             boxShadow: '0 -8px 48px rgba(0,0,0,0.14), 0 -1px 0 rgba(0,0,0,0.06)',
-            maxHeight: '62vh',
+            maxHeight: '42vh',
             overflowY: 'auto',
           }}
         >
           {/* Drag handle */}
-          <div className="flex justify-center pt-3 pb-0 select-none sticky top-0">
+          <div className="flex justify-center pt-3 select-none sticky top-0">
             <div className="w-9 h-1 rounded-full" style={{ background: 'rgba(0,0,0,0.16)' }} />
           </div>
 
@@ -90,30 +88,26 @@ interface SheetContentProps {
 
 function SheetContent({ neighbourhood, filters, onClose }: SheetContentProps) {
   const [copied, setCopied] = useState(false);
-  const { year, unitType, growthRate } = filters;
+  const { year, unitType } = filters;
 
-  const heroRent2021 = baseRent(neighbourhood.avgRent2021, unitType);
-  const heroRent2026 = projectedRent(neighbourhood.avgRent2021, unitType, growthRate);
-  const heroRent     = year === 2021 ? heroRent2021 : heroRent2026;
-  const heroDiff     = heroRent2026 - heroRent2021;
-  const heroDiffPct  = Math.round((heroDiff / heroRent2021) * 100);
-  const heroColor    = rentTierColor(heroRent, unitType);
-  const heroLabel    = rentTierLabel(heroRent, unitType);
+  const heroR2021  = rent2021(neighbourhood.avgRent2021, unitType);
+  const heroR2026  = rent2026(neighbourhood.avgRent2021, unitType);
+  const heroRent   = year === 2021 ? heroR2021 : heroR2026;
+  const heroDiff   = heroR2026 - heroR2021;
+  const heroDiffPct = Math.round((heroDiff / heroR2021) * 100);
+  const heroColor  = rentTierColor(heroRent, unitType);
+  const heroLabel  = rentTierLabel(heroRent, unitType);
 
-  const yearLabel =
-    year === 2021
-      ? '2021 Actual'
-      : `2026 Projected (+${growthRate.toFixed(1)}% p.a.)`;
+  const yearLabel = year === 2021 ? '2021 Actual' : '2026 Projected';
 
   function handleShare() {
-    const params = new URLSearchParams();
-    params.set('year', String(filters.year));
-    params.set('unitType', filters.unitType);
-    params.set('priceMin', String(filters.priceRange[0]));
-    params.set('priceMax', String(filters.priceRange[1]));
-    params.set('rate', String(filters.growthRate));
-    params.set('hood', neighbourhood.neighbourhood);
-    const url = `${window.location.origin}${window.location.pathname}?${params.toString()}`;
+    const p = new URLSearchParams();
+    p.set('year', String(filters.year));
+    p.set('unitType', filters.unitType);
+    p.set('priceMin', String(filters.priceRange[0]));
+    p.set('priceMax', String(filters.priceRange[1]));
+    p.set('hood', neighbourhood.neighbourhood);
+    const url = `${window.location.origin}${window.location.pathname}?${p.toString()}`;
     navigator.clipboard.writeText(url).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
@@ -121,14 +115,14 @@ function SheetContent({ neighbourhood, filters, onClose }: SheetContentProps) {
   }
 
   return (
-    <div className="px-5 pt-3 pb-8 select-none">
+    <div className="px-4 pt-2 pb-6 select-none">
 
       {/* ── Header ──────────────────────────────────────────────────────── */}
-      <div className="flex items-start justify-between mb-4">
+      <div className="flex items-start justify-between mb-3">
         <div className="flex items-center gap-2 flex-1 min-w-0">
-          <MapPin size={14} className="text-gray-400 shrink-0 mt-px" />
+          <MapPin size={13} className="text-gray-400 shrink-0 mt-px" />
           <div className="min-w-0">
-            <h2 className="text-[17px] font-bold text-gray-900 leading-tight truncate">
+            <h2 className="text-[16px] font-bold text-gray-900 leading-tight truncate">
               {neighbourhood.neighbourhood}
             </h2>
             <p className="text-[10px] font-semibold tracking-widest text-gray-400 mt-0.5 uppercase">
@@ -138,7 +132,6 @@ function SheetContent({ neighbourhood, filters, onClose }: SheetContentProps) {
         </div>
 
         <div className="flex items-center gap-2 shrink-0 ml-3">
-          {/* Share button */}
           <button
             onClick={handleShare}
             className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-all"
@@ -153,7 +146,6 @@ function SheetContent({ neighbourhood, filters, onClose }: SheetContentProps) {
             {copied ? 'Copied!' : 'Share'}
           </button>
 
-          {/* Close button */}
           <button
             onClick={onClose}
             className="p-1.5 rounded-full transition-colors"
@@ -162,19 +154,18 @@ function SheetContent({ neighbourhood, filters, onClose }: SheetContentProps) {
             onMouseEnter={e => (e.currentTarget.style.background = 'rgba(0,0,0,0.13)')}
             onMouseLeave={e => (e.currentTarget.style.background = 'rgba(0,0,0,0.07)')}
           >
-            <X size={15} className="text-gray-600" />
+            <X size={14} className="text-gray-600" />
           </button>
         </div>
       </div>
 
       {/* ── Hero price card ─────────────────────────────────────────────── */}
       <div
-        className="rounded-2xl px-4 py-4 mb-3 relative overflow-hidden"
+        className="rounded-xl px-4 py-3 mb-2.5 relative overflow-hidden"
         style={{ background: `${heroColor}12`, border: `1px solid ${heroColor}28` }}
       >
-        {/* Tier badge */}
         <span
-          className="absolute top-3 right-3 text-[9px] font-bold tracking-widest px-2 py-0.5 rounded-full uppercase"
+          className="absolute top-2.5 right-3 text-[9px] font-bold tracking-widest px-2 py-0.5 rounded-full uppercase"
           style={{ background: `${heroColor}25`, color: heroColor }}
         >
           {heroLabel} Market
@@ -185,55 +176,52 @@ function SheetContent({ neighbourhood, filters, onClose }: SheetContentProps) {
           {UNIT_LABEL[unitType]} · {yearLabel}
         </p>
 
-        <p className="text-4xl font-bold leading-none mb-2" style={{ color: heroColor }}>
+        <p className="text-[32px] font-bold leading-none mb-1.5" style={{ color: heroColor }}>
           ${heroRent.toLocaleString()}
-          <span className="text-base font-medium ml-1" style={{ color: `${heroColor}80` }}>/mo</span>
+          <span className="text-sm font-medium ml-1" style={{ color: `${heroColor}80` }}>/mo</span>
         </p>
 
-        {/* Delta badge */}
-        <div className="flex items-center gap-1.5 mt-1">
+        <div className="flex items-center gap-1.5">
           <div
             className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold"
             style={{ background: `${heroColor}20`, color: heroColor }}
           >
-            <TrendingUp size={11} />
+            <TrendingUp size={10} />
             +${heroDiff.toLocaleString()} · +{heroDiffPct}%
           </div>
-          <span className="text-[11px] text-gray-400">
-            2021 → 2026 @ {growthRate.toFixed(1)}% p.a.
-          </span>
+          <span className="text-[11px] text-gray-400">2021 → 2026</span>
         </div>
       </div>
 
       {/* ── Unit type comparison grid ────────────────────────────────────── */}
-      <p className="text-[9px] font-bold tracking-widest text-gray-400 uppercase mb-2 px-1">
-        All Unit Types · {year} {year === 2026 ? `(+${growthRate.toFixed(1)}% p.a.)` : ''}
+      <p className="text-[9px] font-bold tracking-widest text-gray-400 uppercase mb-1.5 px-1">
+        All Unit Types · {year}
       </p>
 
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-0.5">
         {UNIT_DEFS.map(({ type, icon: Icon, label }) => {
-          const r2021   = baseRent(neighbourhood.avgRent2021, type);
-          const r2026   = projectedRent(neighbourhood.avgRent2021, type, growthRate);
-          const display = year === 2021 ? r2021 : r2026;
-          const diff    = r2026 - r2021;
-          const diffPct = Math.round((diff / r2021) * 100);
+          const r21    = rent2021(neighbourhood.avgRent2021, type);
+          const r26    = rent2026(neighbourhood.avgRent2021, type);
+          const display = year === 2021 ? r21 : r26;
+          const diff    = r26 - r21;
+          const diffPct = Math.round((diff / r21) * 100);
           const color   = rentTierColor(display, type);
           const active  = type === unitType;
 
           return (
             <div
               key={type}
-              className="flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors"
+              className="flex items-center gap-3 px-3 py-2 rounded-xl transition-colors"
               style={{
                 background: active ? `${color}12` : 'transparent',
                 border: active ? `1px solid ${color}25` : '1px solid transparent',
               }}
             >
               <div
-                className="flex items-center justify-center w-8 h-8 rounded-xl shrink-0"
+                className="flex items-center justify-center w-7 h-7 rounded-lg shrink-0"
                 style={{ background: active ? `${color}20` : 'rgba(0,0,0,0.05)' }}
               >
-                <Icon size={15} style={{ color: active ? color : '#9CA3AF' }} />
+                <Icon size={13} style={{ color: active ? color : '#9CA3AF' }} />
               </div>
 
               <div className="flex-1 min-w-0">

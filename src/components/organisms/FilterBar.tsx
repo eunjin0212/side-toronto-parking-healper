@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Calendar, Home, Info, SlidersHorizontal, TrendingUp } from 'lucide-react';
+import { Calendar, Home, Info, SlidersHorizontal } from 'lucide-react';
 import type { Filters, Year, UnitType } from '../../types/filters';
 import { UNIT_OPTIONS, PRICE_CAP } from '../../types/filters';
 import { TIER_GREEN, TIER_ORANGE, TIER_RED, TIER_THRESHOLDS } from '../../utils/rentColor';
@@ -13,27 +13,16 @@ interface FilterBarProps {
 }
 
 const GLASS = {
-  background: 'rgba(255, 255, 255, 0.85)',
+  background: 'rgba(255, 255, 255, 0.88)',
   backdropFilter: 'blur(8px) saturate(180%)',
   WebkitBackdropFilter: 'blur(8px) saturate(180%)',
   borderBottom: '1px solid rgba(255, 255, 255, 0.55)',
   boxShadow: '0 2px 24px rgba(0,0,0,0.09), 0 1px 0 rgba(0,0,0,0.05)',
 } as const;
 
-const GROWTH_MIN = -5;
-const GROWTH_MAX = 10;
-
 export function FilterBar({ filters, onChange }: FilterBarProps) {
   const [low, high] = filters.priceRange;
   const [showInfo, setShowInfo] = useState(false);
-
-  const growthColor =
-    filters.growthRate < 0 ? '#10B981'
-    : filters.growthRate < 4 ? '#F59E0B'
-    : '#EF4444';
-
-  const growthLabel =
-    `${filters.growthRate > 0 ? '+' : ''}${filters.growthRate.toFixed(1)}%`;
 
   return (
     <motion.header
@@ -43,7 +32,7 @@ export function FilterBar({ filters, onChange }: FilterBarProps) {
       className="fixed top-0 left-0 right-0 z-[1100]"
       style={GLASS}
     >
-      <div className="max-w-5xl mx-auto flex items-end gap-5 px-5 py-3 flex-wrap">
+      <div className="max-w-4xl mx-auto flex items-end gap-5 px-4 py-3 flex-wrap">
 
         {/* ── Year ─────────────────────────────────────────────────────── */}
         <FilterGroup icon={Calendar} label="Year">
@@ -68,7 +57,7 @@ export function FilterBar({ filters, onChange }: FilterBarProps) {
           </div>
         </FilterGroup>
 
-        {/* ── Unit type ─────────────────────────────────────────────────── */}
+        {/* ── Unit Type ─────────────────────────────────────────────────── */}
         <FilterGroup icon={Home} label="Unit Type">
           <div className="relative">
             <select
@@ -90,26 +79,22 @@ export function FilterBar({ filters, onChange }: FilterBarProps) {
                 </option>
               ))}
             </select>
-            {/* Custom chevron */}
             <svg
               className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400"
               width="10" height="6" viewBox="0 0 10 6" fill="none"
             >
-              <path
-                d="M1 1l4 4 4-4"
-                stroke="currentColor" strokeWidth="1.5"
-                strokeLinecap="round" strokeLinejoin="round"
-              />
+              <path d="M1 1l4 4 4-4" stroke="currentColor" strokeWidth="1.5"
+                strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </div>
         </FilterGroup>
 
-        {/* ── Price Range ───────────────────────────────────────────────── */}
+        {/* ── Average Price ─────────────────────────────────────────────── */}
         <FilterGroup
           icon={SlidersHorizontal}
-          label={`Price  $${low.toLocaleString()} – $${high >= PRICE_CAP ? `${PRICE_CAP.toLocaleString()}+` : high.toLocaleString()}`}
+          label={`Avg. Price  $${low.toLocaleString()} – $${high >= PRICE_CAP ? `${PRICE_CAP.toLocaleString()}+` : high.toLocaleString()}`}
         >
-          <div className="w-48">
+          <div className="w-44">
             <PriceRangeSlider
               min={0}
               max={PRICE_CAP}
@@ -119,35 +104,10 @@ export function FilterBar({ filters, onChange }: FilterBarProps) {
           </div>
         </FilterGroup>
 
-        {/* ── Annual Growth Rate ────────────────────────────────────────── */}
-        <FilterGroup
-          icon={TrendingUp}
-          label={`Annual Growth Rate  ${growthLabel}`}
-        >
-          <div className="w-36">
-            <input
-              type="range"
-              className="growth-rate-input"
-              min={GROWTH_MIN}
-              max={GROWTH_MAX}
-              step={0.1}
-              value={filters.growthRate}
-              onChange={e =>
-                onChange({ ...filters, growthRate: parseFloat(e.target.value) })
-              }
-              style={{ accentColor: growthColor }}
-            />
-            <div className="flex justify-between text-[9px] font-semibold text-gray-400 mt-0.5 px-0.5">
-              <span>−5%</span>
-              <span>+10%</span>
-            </div>
-          </div>
-        </FilterGroup>
-
-        {/* ── Right-side: legend + info ─────────────────────────────────── */}
+        {/* ── Right side: Legend + Info ─────────────────────────────────── */}
         <div className="flex items-center gap-3 ml-auto flex-wrap">
 
-          {/* Legend pills */}
+          {/* Tier legend pills */}
           {(() => {
             const { orange, red } = TIER_THRESHOLDS[filters.unitType];
             const fmt = (n: number) =>
@@ -162,15 +122,12 @@ export function FilterBar({ filters, onChange }: FilterBarProps) {
               key={color}
               className="flex items-center gap-1.5 text-[10px] font-semibold text-gray-600"
             >
-              <span
-                className="inline-block w-2.5 h-2.5 rounded-sm"
-                style={{ background: color }}
-              />
+              <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: color }} />
               {label}
             </span>
           ))}
 
-          {/* Info button + disclaimer popup */}
+          {/* Info / disclaimer button */}
           <div className="relative">
             <button
               onClick={() => setShowInfo(v => !v)}
@@ -204,12 +161,12 @@ export function FilterBar({ filters, onChange }: FilterBarProps) {
                     Disclaimer
                   </p>
                   <p className="text-[12px] leading-relaxed" style={{ color: 'rgba(255,255,255,0.82)' }}>
-                    Data based on the{' '}
+                    Data sourced from the{' '}
                     <span className="font-semibold text-white">2021 Toronto Census</span>.
                     {' '}2026 figures are{' '}
                     <span className="font-semibold text-white">simulated projections</span>
-                    {' '}using the Annual Growth Rate slider. Actual market prices may vary
-                    significantly based on location, amenities, and market conditions.
+                    {' '}based on a fixed 5% annual compound growth rate. Actual market
+                    prices may vary significantly.
                   </p>
                   <p className="text-[11px] mt-2" style={{ color: 'rgba(255,255,255,0.35)' }}>
                     Source: City of Toronto Open Data

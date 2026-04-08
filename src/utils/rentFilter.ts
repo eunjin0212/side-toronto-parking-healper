@@ -5,17 +5,16 @@ import { calculate2026Rent } from './inflation';
 
 /**
  * Returns the adjusted monthly rent for a neighbourhood given the active
- * filters. For 2026 projections the user-defined growth rate is applied,
- * replacing the hard-coded 7% CAGR used at data-load time.
+ * filters. For 2026 projections the fixed PROJECTION_CAGR is applied.
  */
 export function getEffectiveRent(
   rentData: RentData,
-  filters: Pick<Filters, 'year' | 'unitType' | 'growthRate'>,
+  filters: Pick<Filters, 'year' | 'unitType'>,
 ): number {
   const base =
     filters.year === 2021
       ? rentData.avgRent2021
-      : calculate2026Rent(rentData.avgRent2021, filters.growthRate / 100);
+      : calculate2026Rent(rentData.avgRent2021);
   return Math.round(base * UNIT_MULTIPLIERS[filters.unitType]);
 }
 

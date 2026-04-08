@@ -2,7 +2,7 @@
 
 ### Explore the present and future of Toronto's rental market.
 
-An interactive heatmap that visualizes average rent across 140+ Toronto neighbourhoods — powered by the City of Toronto's Open Data, projected forward to 2026 using a user-configurable compound growth rate.
+An interactive heatmap that visualizes average rent across 140+ Toronto neighbourhoods — powered by the City of Toronto's Open Data and projected forward to 2026 using a fixed 5% compound annual growth rate.
 
 [![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6.0-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
@@ -18,15 +18,15 @@ An interactive heatmap that visualizes average rent across 140+ Toronto neighbou
 | Feature | Details |
 |---|---|
 | **Interactive Heatmap** | 140+ GeoJSON neighbourhood polygons colour-coded by rent tier |
-| **Unit Type Filter** | Studio · 1 Bedroom · 2 Bedrooms · 3+ Bedrooms, all scaled relative to the 1BR census baseline |
-| **Price Range Slider** | Dual-thumb filter; out-of-range neighbourhoods fade without disappearing |
-| **Annual Growth Rate** | −5% to +10% CAGR slider for real-time 2026 projection scenarios |
-| **2021 / 2026 Toggle** | Switch between census actuals and forward projections |
-| **Deep Red Logic Cap** | Rents ≥ $5,000 always render as Deep Red regardless of slider position |
-| **Share Button** | Copies a URL encoding all active filter state and the selected neighbourhood |
-| **URL Hydration** | Full app state is restored from URL parameters on page load |
-| **Glassmorphism UI** | `backdrop-filter: blur(8px)` filter bar at z-index 1100, floating above the map |
-| **Data Disclaimer** | In-line info popup referencing the 2021 Census data source and projection methodology |
+| **Year Toggle** | Switch between 2021 Census actuals and 2026 projections |
+| **Unit Type Filter** | Studio · 1 Bedroom · 2 Bedrooms · 3+ Bedrooms, all scaled to the 1BR census baseline |
+| **Average Price Slider** | Dual-thumb range filter; out-of-range areas fade without vanishing from the map |
+| **Deep Red Logic Cap** | Rents ≥ $5,000 always render Deep Red regardless of slider position |
+| **Mobile-Optimized Sheet** | Bottom sheet capped at 42vh — map stays visible when a neighbourhood is selected |
+| **Share Button** | One-tap URL encoding active filters and selected neighbourhood |
+| **URL Hydration** | All filter state restored from URL on page load |
+| **Glassmorphism Filter Bar** | `backdrop-filter: blur(8px)` at z-index 1100, floating cleanly above the map |
+| **Data Disclaimer** | Info popup citing the 2021 Census source and 5% projection methodology |
 
 ---
 
@@ -36,24 +36,24 @@ An interactive heatmap that visualizes average rent across 140+ Toronto neighbou
 src/
 ├── components/
 │   ├── molecules/
-│   │   ├── FilterGroup.tsx          # Icon + label wrapper for filter controls
+│   │   ├── FilterGroup.tsx          # Icon + label wrapper for filter sections
 │   │   └── PriceRangeSlider.tsx     # Dual-thumb range input with custom CSS
 │   └── organisms/
-│       ├── FilterBar.tsx            # Year · Unit Type · Price · Growth Rate · Info
+│       ├── FilterBar.tsx            # Year · Unit Type · Avg. Price · Info popup
 │       ├── MapCanvas.tsx            # Leaflet map with imperative layer updates
-│       └── RentBottomSheet.tsx      # Draggable detail panel with Share button
+│       └── RentBottomSheet.tsx      # 42vh draggable detail panel with Share
 ├── hooks/
 │   ├── useRentData.ts               # Loads and normalises bundled 2021 census JSON
 │   └── useNeighbourhoodBoundaries.ts  # Fetches GeoJSON from Toronto Open Data API
 ├── utils/
-│   ├── inflation.ts                 # calculate2026Rent(base, cagr) — compound growth
+│   ├── inflation.ts                 # calculate2026Rent(base) — fixed 5% CAGR
 │   ├── rentFilter.ts                # getEffectiveRent · isInPriceRange
 │   ├── rentColor.ts                 # Per-unit-type tier thresholds and colour logic
 │   └── dataAdapter.ts               # Raw JSON → typed RentData[]
 ├── types/
-│   ├── filters.ts                   # Filters interface · DEFAULT_FILTERS · UNIT_MULTIPLIERS
+│   ├── filters.ts                   # Filters interface · PROJECTION_CAGR · PRICE_CAP
 │   └── rent.ts                      # RentData interface
-└── App.tsx                          # Root: URL hydration · state management · layout
+└── App.tsx                          # Root: URL hydration · state · layout
 ```
 
 ### Data Flow
@@ -63,14 +63,15 @@ src/
   (GeoJSON boundaries)
 
   Bundled census JSON    ──→  useRentData  ──→  App state  ──→  FilterBar
-                                                    │               (user input)
-                                                    ↓
-                                              MapCanvas (heatmap re-colour)
-                                                    │
-                                          click neighbourhood
-                                                    ↓
+  (2021 averages)                                    │         (Year/Type/Price)
+                                                     ↓
+                                               MapCanvas
+                                           (heatmap re-colour)
+                                                     │
+                                         click neighbourhood
+                                                     ↓
                                           RentBottomSheet
-                                         (Share → URL encode)
+                                          (Share → URL copy)
 ```
 
 ---
@@ -79,7 +80,7 @@ src/
 
 ### 1. Relative Scaling Across Unit Types
 
-The 2021 Toronto Census provides a single average rent per neighbourhood — not broken down by unit type. Switching the unit filter to 3+ Bedrooms with a fixed colour scale caused the entire map to turn red, because a $3,800 two-bedroom is expensive in absolute terms but average for its category.
+The 2021 Toronto Census provides one average rent per neighbourhood — not broken down by unit type. Applying a single colour scale across unit types made the entire map turn red when switching to 3+ Bedrooms, because a $3,800 two-bedroom is expensive in absolute terms but average for its category.
 
 **Solution:** A multiplier table anchored to the 1BR census baseline reconstructs per-unit-type estimates:
 
@@ -90,43 +91,53 @@ The 2021 Toronto Census provides a single average rent per neighbourhood — not
 | 2 Bedrooms | 1.35× | CMHC 2023 ratio |
 | 3+ Bedrooms | 1.70× | CMHC 2023 ratio |
 
-Pair this with per-unit-type colour thresholds in `rentColor.ts`, and the heatmap answers *"Is this neighbourhood affordable for this unit type?"* consistently across all filter states.
+Paired with per-unit-type colour thresholds in `rentColor.ts`, the heatmap consistently answers *"Is this neighbourhood affordable for this unit type?"* — not *"Is the raw dollar amount above a fixed line?"*
 
-### 2. Logic Cap for Premium Neighbourhood Outliers
+### 2. Authoritative Fixed Projection Rate
 
-Several Toronto neighbourhoods (e.g., Yorkville, Forest Hill) project above $5,000/mo for larger units. A naïve closed-interval filter silently renders these as featureless grey — indistinguishable from areas with no census data.
+Earlier versions exposed a user-adjustable growth rate slider. While flexible, it undermined the data's authority — users without domain knowledge had no basis for choosing a rate, and different settings produced results that looked equally credible but were not.
 
-**Solution:** `PRICE_CAP = 5_000` acts as an open upper bound. When the slider's upper thumb sits at the cap, all rents ≥ $5,000 are unconditionally in-range and coloured Deep Red, consolidating them into a visible "High-Premium" tier.
+**Solution:** `PROJECTION_CAGR = 0.05` is a named constant in `types/filters.ts`, applied uniformly across all 2026 projections. 5% reflects the post-peak Toronto market correction (down from the 7% observed during the 2021–2023 surge). A single rate makes the 2026 column genuinely comparable across neighbourhoods, and the disclaimer clearly communicates the methodology.
+
+### 3. Logic Cap for Premium Neighbourhood Outliers
+
+Several Toronto neighbourhoods (Yorkville, Forest Hill) project above $5,000/mo for larger units. A naïve closed-interval filter renders these as featureless grey — indistinguishable from areas with missing census data, silently hiding the most expensive parts of the city.
+
+**Solution:** `PRICE_CAP = 5_000` is a hard cap shared across all subsystems. When the slider's upper thumb is at the cap, any rent ≥ $5,000 is unconditionally in-range and coloured Deep Red:
 
 ```typescript
-// rentFilter.ts
+// rentFilter.ts — open upper bound at cap
 if (max >= PRICE_CAP && rent >= PRICE_CAP) return true;
+
+// rentColor.ts — Deep Red before per-unit thresholds
+if (rentValue >= PRICE_CAP) return TIER_RED;
 ```
 
-```typescript
-// rentColor.ts
-if (rentValue >= PRICE_CAP) return TIER_RED; // always Deep Red
-```
+The slider label reads `$5,000+` at the cap, explicitly communicating the open-ended boundary.
 
-The slider label reads `$5,000+` when at the cap, explicitly communicating the open-ended boundary to users.
+### 4. Imperative Leaflet Layer Updates
 
-### 3. Imperative Leaflet Layer Updates
+React's reconciler re-mounts `<GeoJSON>` whenever its props change, destroying and recreating 140+ DOM elements and producing visible flicker on every filter interaction.
 
-React's reconciler re-mounts `<GeoJSON>` whenever its `data` or `style` props change — destroying and recreating 140+ DOM elements. This produces visible flicker on every filter interaction.
+**Solution:** `MapCanvas` holds a stable `ref` to the Leaflet layer and calls `eachLayer()` imperatively on filter changes — updating only fill colour, opacity, and tooltip content without touching the DOM structure. A `filtersRef` captures the latest filter values inside Leaflet callbacks, preventing stale closure bugs.
 
-**Solution:** `MapCanvas` holds a stable `ref` to the Leaflet layer and calls `eachLayer()` imperatively on filter changes, updating only `fillColor`, `fillOpacity`, and tooltip content without touching the DOM structure. A `filtersRef` captures the latest filter values inside Leaflet event callbacks, preventing stale closure bugs.
+### 5. Mobile-Optimized Detail Panel
 
-### 4. CORS for Toronto Open Data GeoJSON
+A full-height bottom sheet on mobile covers the map entirely, breaking the spatial context that makes the app useful. Users lose their neighbourhood's position relative to the rest of the city.
+
+**Solution:** `maxHeight: '42vh'` caps the sheet at under half the screen. The drag-to-dismiss gesture (threshold: 80px or 500px/s velocity) remains the primary close mechanism. Combined with a tighter internal layout (reduced padding, compact hero card), all critical data — price, tier, unit comparison grid — fits within the constrained height.
+
+### 6. Async URL State Hydration
+
+Restoring a shared URL that includes a selected neighbourhood requires correlating a name from the URL with `rentData`, which loads asynchronously. Attempting the lookup before data arrives silently fails.
+
+**Solution:** `filtersFromURL()` runs synchronously as the `useState` initialiser. The `hood` parameter is consumed in a `useEffect` gated on `data.length > 0`, guaranteeing the lookup fires only after data is available — no race condition, no extra render.
+
+### 7. CORS for Toronto Open Data GeoJSON
 
 Toronto Open Data does not serve CORS headers compatible with browser `fetch()` from third-party origins.
 
-**Solution:** A Vite dev proxy (`/toronto-api/*` → `https://ckan0.cf.opendata.inter.toronto.ca`) handles development. `vercel.json` rewrites cover the same in production.
-
-### 5. Async URL State Hydration
-
-Restoring a shared link that includes a selected neighbourhood requires correlating a neighbourhood name from the URL with `rentData`, which loads asynchronously. Attempting to restore state before data loads silently fails.
-
-**Solution:** `filtersFromURL()` runs synchronously as the `useState` initialiser — no extra render. The `hood` parameter is consumed inside a `useEffect` gated on `data.length > 0`, guaranteeing the lookup fires only once data is available.
+**Solution:** A Vite dev proxy (`/toronto-api/*` → `https://ckan0.cf.opendata.inter.toronto.ca`) handles development. `vercel.json` rewrites handle production.
 
 ---
 
@@ -135,7 +146,7 @@ Restoring a shared link that includes a selected neighbourhood requires correlat
 ### Prerequisites
 
 - Node.js 20+
-- A `.env` file:
+- `.env` file in the project root:
 
 ```env
 VITE_TORONTO_RENT_RESOURCE_ID=19d4a806-7385-4889-acf2-256f1e079060
@@ -160,7 +171,7 @@ npm run lint     # ESLint
 
 ## Data Disclaimer
 
-> **Important:** Rent figures are derived from the **2021 Canadian Census** (Statistics Canada), distributed via the City of Toronto's Open Data portal. 2026 projections are **mathematical simulations** based on user-configured compound annual growth rates and do not represent official forecasts, appraisals, or market listings.
+> **Important:** Rent figures are derived from the **2021 Canadian Census** (Statistics Canada), distributed via the City of Toronto's Open Data portal. 2026 projections are **mathematical simulations** applying a fixed 5% compound annual growth rate and do not represent official forecasts, appraisals, or market listings.
 >
 > Actual rental prices depend on building age, condition, proximity to transit, landlord pricing, and short-term market conditions not captured in census averages. This tool is intended for exploratory and educational purposes only.
 >
