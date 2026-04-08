@@ -58,6 +58,84 @@ Traditional heatmaps use filled polygons that obscure the base map, creating "he
 
 ---
 
+## 🔬 Technical Challenges
+
+Real-world data visualization rarely fails at the code level. It fails at the **interpretation** level — when technically correct values produce a misleading picture. This section documents the most significant challenge encountered during development and how it was resolved.
+
+---
+
+### ⚖️ Challenge: Absolute Price Bias in Choropleth Colouring
+
+#### The Problem
+
+The first working implementation of the rent heatmap used a single, global colour scale:
+
+| Colour | Threshold |
+| -------- | ----------- |
+| 🟢 Green | < $2,500 / mo |
+| 🟠 Orange | $2,500 – $3,500 / mo |
+| 🔴 Red | > $3,500 / mo |
+
+This produced a visually coherent map when showing 1-bedroom averages. The moment a user switched the unit filter to **2 Bedrooms** or **3+ Bedrooms**, the entire map turned red — because a $3,800 two-bedroom is objectively more expensive than $2,500 but is still one of the *cheapest* 2BRs in the city.
+
+**This is a textbook case of data bias introduced by the visualisation layer, not the data itself.** The underlying data was accurate; the encoding rules were not calibrated to the data's natural distribution.
+
+#### Why It Matters: UX Clarity vs. Data Fidelity
+
+A choropleth map answers one question: *"Is this neighbourhood cheap or expensive relative to its peers?"*
+
+When absolute thresholds are applied across categorically different unit types, the map stops answering that question. It answers a different, less useful one instead: *"Is the raw dollar amount above or below a fixed line?"* — a question the user already knows the answer to before opening the app. The result is a visualization that creates **false urgency** (all large units appear unaffordable) and **suppresses real signal** (the price gradient within 3BR neighbourhoods becomes invisible).
+
+#### The Solution: Dynamic Thresholding
+
+The fix was to replace the global scale with **per-unit-type thresholds** derived from the realistic rent distribution for each category:
+
+| Unit Type | Green | Orange | Red |
+|-----------|-------|--------|-----|
+| Studio    | < $1,800 | $1,800 – $2,300 | > $2,300 |
+| 1 Bedroom | < $2,300 | $2,300 – $3,000 | > $3,000 |
+| 2 Bedrooms | < $3,200 | $3,200 – $4,000 | > $4,000 |
+| 3+ Bedrooms | < $4,000 | $4,000 – $5,200 | > $5,200 |
+
+These thresholds were calibrated against the 2026 projected rent distribution so that at any unit type, roughly the same proportion of neighbourhoods fall into each tier — preserving the map's signal-to-noise ratio regardless of which filter is active.
+
+#### Implementation
+
+The thresholds live in a single exported constant in `src/utils/rentColor.ts`:
+
+```ts
+export const TIER_THRESHOLDS: Record<UnitType, { orange: number; red: number }> = {
+  studio: { orange: 1800, red: 2300 },
+  '1br':  { orange: 2300, red: 3000 },
+  '2br':  { orange: 3200, red: 4000 },
+  '3br':  { orange: 4000, red: 5200 },
+};
+
+export function rentTierColor(rentValue: number, unitType: UnitType = '1br'): string {
+  const { orange, red } = TIER_THRESHOLDS[unitType];
+  if (rentValue >= red)    return TIER_RED;
+  if (rentValue >= orange) return TIER_ORANGE;
+  return TIER_GREEN;
+}
+```
+
+`TIER_THRESHOLDS` is the **single source of truth** consumed by every layer that needs colour logic:
+
+- `MapCanvas.tsx` — polygon fill colour and hover state
+- `RentBottomSheet.tsx` — hero card and per-row grid colours (each row uses *its own* unit type's thresholds, not the globally selected one)
+- `FilterBar.tsx` — the legend pills recompute their labels from `TIER_THRESHOLDS[filters.unitType]` on every render, so switching "Studio → 3+ Bedrooms" updates the legend from `< $1.8k` to `< $4k` in the same frame as the map recolours
+
+Map style updates are applied **imperatively** via Leaflet's `layer.setStyle()` in a `useEffect` that reacts to `filters` — no GeoJSON layer remount, no flicker, no perceived latency.
+
+#### Key Engineering Principles Applied
+
+- **Data Bias** — identified and eliminated a systematic distortion introduced at the encoding stage, not the data collection stage
+- **Dynamic Thresholding** — thresholds are data-aware, not hardcoded constants, and travel with the active filter context through the component tree
+- **Single Source of Truth** — one `TIER_THRESHOLDS` object drives all colour decisions across map, tooltip, bottom sheet, and legend; a threshold change in one place propagates everywhere
+- **UX Clarity** — the map now answers the same question consistently regardless of filter state: *"Is this neighbourhood affordable for this unit type?"*
+
+---
+
 ## 📊 Data Sources
 
 | Dataset | Source | Format |

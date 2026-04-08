@@ -2,6 +2,7 @@ import { motion } from 'framer-motion';
 import { Calendar, Home, SlidersHorizontal } from 'lucide-react';
 import type { Filters, Year, UnitType } from '../../types/filters';
 import { UNIT_OPTIONS } from '../../types/filters';
+import { TIER_GREEN, TIER_ORANGE, TIER_RED, TIER_THRESHOLDS } from '../../utils/rentColor';
 import { FilterGroup } from '../molecules/FilterGroup';
 import { PriceRangeSlider } from '../molecules/PriceRangeSlider';
 
@@ -105,17 +106,20 @@ export function FilterBar({ filters, onChange }: FilterBarProps) {
           </div>
         </FilterGroup>
 
-        {/* ── Legend pills ─────────────────────────────────────────────── */}
+        {/* ── Legend pills (thresholds update with unit type) ──────────── */}
         <div className="flex items-center gap-2 ml-auto flex-wrap">
-          {(
-            [
-              { color: '#10B981', label: '< $2.5k' },
-              { color: '#F59E0B', label: '$2.5–3.5k' },
-              { color: '#EF4444', label: '> $3.5k' },
-            ] as const
-          ).map(({ color, label }) => (
+          {(() => {
+            const { orange, red } = TIER_THRESHOLDS[filters.unitType];
+            const fmt = (n: number) =>
+              n % 1000 === 0 ? `$${n / 1000}k` : `$${(n / 1000).toFixed(1)}k`;
+            return [
+              { color: TIER_GREEN,  label: `< ${fmt(orange)}`              },
+              { color: TIER_ORANGE, label: `${fmt(orange)}–${fmt(red)}`    },
+              { color: TIER_RED,    label: `> ${fmt(red)}`                 },
+            ];
+          })().map(({ color, label }) => (
             <span
-              key={label}
+              key={color}
               className="flex items-center gap-1.5 text-[10px] font-semibold text-gray-600"
             >
               <span

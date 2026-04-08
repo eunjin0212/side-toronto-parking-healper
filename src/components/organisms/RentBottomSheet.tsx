@@ -89,8 +89,8 @@ function SheetContent({ neighbourhood, filters, onClose }: SheetContentProps) {
   const heroRent     = year === 2021 ? heroRent2021 : heroRent2026;
   const heroDiff     = heroRent2026 - heroRent2021;
   const heroDiffPct  = Math.round((heroDiff / heroRent2021) * 100);
-  const heroColor    = rentTierColor(heroRent);
-  const heroLabel    = rentTierLabel(heroRent);
+  const heroColor    = rentTierColor(heroRent, unitType);
+  const heroLabel    = rentTierLabel(heroRent, unitType);
 
   const yearLabel = year === 2021 ? '2021 ACTUAL' : '2026 ESTIMATE';
 
@@ -171,7 +171,7 @@ function SheetContent({ neighbourhood, filters, onClose }: SheetContentProps) {
           const display = year === 2021 ? r2021 : r2026;
           const diff    = r2026 - r2021;
           const diffPct = Math.round((diff / r2021) * 100);
-          const color   = rentTierColor(display);
+          const color   = rentTierColor(display, type);
           const active  = type === unitType;
 
           return (

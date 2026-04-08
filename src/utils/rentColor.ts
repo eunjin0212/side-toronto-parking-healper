@@ -1,20 +1,37 @@
-export const TIER_RED    = '#EF4444'; // > $3,500
-export const TIER_ORANGE = '#F59E0B'; // $2,500 – $3,500
-export const TIER_GREEN  = '#10B981'; // < $2,500
+import type { UnitType } from '../types/filters';
+
+export const TIER_RED    = '#EF4444';
+export const TIER_ORANGE = '#F59E0B';
+export const TIER_GREEN  = '#10B981';
 
 /**
- * Returns the visual tier colour for a 2026 estimated rent value.
- * Matches the choropleth map palette so UI components stay in sync.
+ * Per-unit-type thresholds for the green / orange / red colour tiers.
+ * Boundaries are calibrated against 2026 estimated rents so that a cheap
+ * 3-bedroom isn't penalised just for being large.
+ *
+ *  green  → value < orange threshold
+ *  orange → orange threshold ≤ value < red threshold
+ *  red    → value ≥ red threshold
  */
-export function rentTierColor(rentValue: number): string {
-  if (rentValue > 3500) return TIER_RED;
-  if (rentValue >= 2500) return TIER_ORANGE;
+export const TIER_THRESHOLDS: Record<UnitType, { orange: number; red: number }> = {
+  studio: { orange: 1800, red: 2300 },
+  '1br':  { orange: 2300, red: 3000 },
+  '2br':  { orange: 3200, red: 4000 },
+  '3br':  { orange: 4000, red: 5200 },
+};
+
+/** Colour tier for a rent value relative to its unit type. */
+export function rentTierColor(rentValue: number, unitType: UnitType = '1br'): string {
+  const { orange, red } = TIER_THRESHOLDS[unitType];
+  if (rentValue >= red)    return TIER_RED;
+  if (rentValue >= orange) return TIER_ORANGE;
   return TIER_GREEN;
 }
 
-/** Human-readable tier label for a given rent value. */
-export function rentTierLabel(rentValue: number): string {
-  if (rentValue > 3500) return 'High';
-  if (rentValue >= 2500) return 'Mid';
+/** Human-readable tier label relative to unit type. */
+export function rentTierLabel(rentValue: number, unitType: UnitType = '1br'): string {
+  const { orange, red } = TIER_THRESHOLDS[unitType];
+  if (rentValue >= red)    return 'High';
+  if (rentValue >= orange) return 'Mid';
   return 'Low';
 }

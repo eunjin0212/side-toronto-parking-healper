@@ -11,7 +11,7 @@ import 'leaflet/dist/leaflet.css';
 import { useNeighbourhoodBoundaries } from '../../hooks/useNeighbourhoodBoundaries';
 import { rentTierColor } from '../../utils/rentColor';
 import { getEffectiveRent, isInPriceRange } from '../../utils/rentFilter';
-import type { Filters } from '../../types/filters';
+import type { Filters, UnitType } from '../../types/filters';
 import type { RentData } from '../../types/rent';
 
 // Toronto city centre
@@ -20,9 +20,9 @@ const DEFAULT_ZOOM = 11;
 
 // ── Styles ───────────────────────────────────────────────────────────────────
 
-function getBorderStyle(rentValue: number): PathOptions {
+function getBorderStyle(rentValue: number, unitType: UnitType): PathOptions {
   return {
-    fillColor: rentTierColor(rentValue),
+    fillColor: rentTierColor(rentValue, unitType),
     fillOpacity: 0.72,
     color: 'rgba(255,255,255,0.18)',
     weight: 1,
@@ -56,8 +56,13 @@ function normalizeName(name: string): string {
     .trim();
 }
 
-function buildTooltipHtml(name: string, effectiveRent: number, year: Year): string {
-  const color = rentTierColor(effectiveRent);
+function buildTooltipHtml(
+  name: string,
+  effectiveRent: number,
+  year: Year,
+  unitType: UnitType,
+): string {
+  const color = rentTierColor(effectiveRent, unitType);
   return `
     <div class="rent-tooltip-inner">
       <p class="rent-tooltip-name">${name}</p>
@@ -124,7 +129,7 @@ export function MapCanvas({ rentData, filters, onNeighbourhoodSelect }: MapCanva
 
       // Visual style
       (featureLayer as unknown as LeafletPath).setStyle(
-        inRange ? getBorderStyle(effectiveRent) : OUT_OF_RANGE_STYLE,
+        inRange ? getBorderStyle(effectiveRent, filters.unitType) : OUT_OF_RANGE_STYLE,
       );
 
       // Pointer events (non-interactive when filtered out)
@@ -134,7 +139,7 @@ export function MapCanvas({ rentData, filters, onNeighbourhoodSelect }: MapCanva
       // Tooltip content
       const tl = featureLayer as unknown as TooltipLayer;
       if (tl.getTooltip?.() && tl.setTooltipContent) {
-        tl.setTooltipContent(buildTooltipHtml(name, effectiveRent, filters.year));
+        tl.setTooltipContent(buildTooltipHtml(name, effectiveRent, filters.year, filters.unitType));
       }
     });
   }, [filters, rentLookup]);
@@ -146,7 +151,7 @@ export function MapCanvas({ rentData, filters, onNeighbourhoodSelect }: MapCanva
     if (!rentInfo) return NO_DATA_STYLE;
     const f = filtersRef.current;
     return isInPriceRange(rentInfo, f)
-      ? getBorderStyle(getEffectiveRent(rentInfo, f))
+      ? getBorderStyle(getEffectiveRent(rentInfo, f), f.unitType)
       : OUT_OF_RANGE_STYLE;
   }
 
@@ -160,7 +165,7 @@ export function MapCanvas({ rentData, filters, onNeighbourhoodSelect }: MapCanva
       const f  = filtersRef.current;
       const ef = getEffectiveRent(rentInfo, f);
       (layer as unknown as TooltipLayer).bindTooltip(
-        buildTooltipHtml(name, ef, f.year),
+        buildTooltipHtml(name, ef, f.year, f.unitType),
         { sticky: true, opacity: 1, className: 'rent-tooltip' },
       );
     }
@@ -186,7 +191,7 @@ export function MapCanvas({ rentData, filters, onNeighbourhoodSelect }: MapCanva
         }
 
         target.setStyle({
-          ...getBorderStyle(getEffectiveRent(rentInfo, f)),
+          ...getBorderStyle(getEffectiveRent(rentInfo, f), f.unitType),
           fillOpacity: 0.92,
           color: 'rgba(255,255,255,0.55)',
           weight: 2,
