@@ -1,9 +1,11 @@
+import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Building2, Home, Layers, MapPin, TrendingUp, Users, X } from 'lucide-react';
+import { Building2, Check, Home, Layers, Link2, MapPin, TrendingUp, Users, X } from 'lucide-react';
 import type { UnitType, Filters } from '../../types/filters';
 import { UNIT_MULTIPLIERS } from '../../types/filters';
 import type { RentData } from '../../types/rent';
 import { rentTierColor, rentTierLabel } from '../../utils/rentColor';
+import { calculate2026Rent } from '../../utils/inflation';
 
 interface RentBottomSheetProps {
   neighbourhood: RentData | null;
@@ -13,20 +15,26 @@ interface RentBottomSheetProps {
 
 const SPRING = { type: 'spring', damping: 32, stiffness: 320, mass: 0.9 } as const;
 
-const UNIT_DEFS: { type: UnitType; icon: typeof Home; label: string; shortLabel: string }[] = [
-  { type: 'studio', icon: Building2, label: 'Studio',      shortLabel: 'Studio'  },
-  { type: '1br',    icon: Home,      label: '1 Bedroom',   shortLabel: '1BR'     },
-  { type: '2br',    icon: Users,     label: '2 Bedrooms',  shortLabel: '2BR'     },
-  { type: '3br',    icon: Layers,    label: '3+ Bedrooms', shortLabel: '3BR+'    },
+const UNIT_DEFS: { type: UnitType; icon: typeof Home; label: string }[] = [
+  { type: 'studio', icon: Building2, label: 'Studio'      },
+  { type: '1br',    icon: Home,      label: '1 Bedroom'   },
+  { type: '2br',    icon: Users,     label: '2 Bedrooms'  },
+  { type: '3br',    icon: Layers,    label: '3+ Bedrooms' },
 ];
-
-function effectiveRent(base: number, unitType: UnitType): number {
-  return Math.round(base * UNIT_MULTIPLIERS[unitType]);
-}
 
 const UNIT_LABEL: Record<UnitType, string> = {
   studio: 'Studio', '1br': '1 Bedroom', '2br': '2 Bedrooms', '3br': '3+ Bedrooms',
 };
+
+/** Effective rent using 2021 baseline (no growth). */
+function baseRent(avgRent2021: number, unitType: UnitType): number {
+  return Math.round(avgRent2021 * UNIT_MULTIPLIERS[unitType]);
+}
+
+/** Effective rent using the user-defined annual growth rate for 2026. */
+function projectedRent(avgRent2021: number, unitType: UnitType, growthRate: number): number {
+  return Math.round(calculate2026Rent(avgRent2021, growthRate / 100) * UNIT_MULTIPLIERS[unitType]);
+}
 
 export function RentBottomSheet({ neighbourhood, filters, onClose }: RentBottomSheetProps) {
   return (
@@ -72,7 +80,7 @@ export function RentBottomSheet({ neighbourhood, filters, onClose }: RentBottomS
   );
 }
 
-// ── Inner content (separate component so AnimatePresence key stays stable) ──
+// ── Inner content ─────────────────────────────────────────────────────────────
 
 interface SheetContentProps {
   neighbourhood: RentData;
@@ -81,18 +89,36 @@ interface SheetContentProps {
 }
 
 function SheetContent({ neighbourhood, filters, onClose }: SheetContentProps) {
-  const { year, unitType } = filters;
+  const [copied, setCopied] = useState(false);
+  const { year, unitType, growthRate } = filters;
 
-  // Hero: selected unit type for selected year
-  const heroRent2021 = effectiveRent(neighbourhood.avgRent2021, unitType);
-  const heroRent2026 = effectiveRent(neighbourhood.estimatedRent2026, unitType);
+  const heroRent2021 = baseRent(neighbourhood.avgRent2021, unitType);
+  const heroRent2026 = projectedRent(neighbourhood.avgRent2021, unitType, growthRate);
   const heroRent     = year === 2021 ? heroRent2021 : heroRent2026;
   const heroDiff     = heroRent2026 - heroRent2021;
   const heroDiffPct  = Math.round((heroDiff / heroRent2021) * 100);
   const heroColor    = rentTierColor(heroRent, unitType);
   const heroLabel    = rentTierLabel(heroRent, unitType);
 
-  const yearLabel = year === 2021 ? '2021 ACTUAL' : '2026 ESTIMATE';
+  const yearLabel =
+    year === 2021
+      ? '2021 Actual'
+      : `2026 Projected (+${growthRate.toFixed(1)}% p.a.)`;
+
+  function handleShare() {
+    const params = new URLSearchParams();
+    params.set('year', String(filters.year));
+    params.set('unitType', filters.unitType);
+    params.set('priceMin', String(filters.priceRange[0]));
+    params.set('priceMax', String(filters.priceRange[1]));
+    params.set('rate', String(filters.growthRate));
+    params.set('hood', neighbourhood.neighbourhood);
+    const url = `${window.location.origin}${window.location.pathname}?${params.toString()}`;
+    navigator.clipboard.writeText(url).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  }
 
   return (
     <div className="px-5 pt-3 pb-8 select-none">
@@ -111,16 +137,34 @@ function SheetContent({ neighbourhood, filters, onClose }: SheetContentProps) {
           </div>
         </div>
 
-        <button
-          onClick={onClose}
-          className="shrink-0 ml-3 p-1.5 rounded-full transition-colors"
-          style={{ background: 'rgba(0,0,0,0.07)' }}
-          aria-label="Close"
-          onMouseEnter={e => (e.currentTarget.style.background = 'rgba(0,0,0,0.13)')}
-          onMouseLeave={e => (e.currentTarget.style.background = 'rgba(0,0,0,0.07)')}
-        >
-          <X size={15} className="text-gray-600" />
-        </button>
+        <div className="flex items-center gap-2 shrink-0 ml-3">
+          {/* Share button */}
+          <button
+            onClick={handleShare}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-all"
+            style={{
+              background: copied ? 'rgba(16,185,129,0.12)' : 'rgba(0,0,0,0.06)',
+              border: `1px solid ${copied ? 'rgba(16,185,129,0.30)' : 'rgba(0,0,0,0.08)'}`,
+              color: copied ? '#059669' : '#6B7280',
+            }}
+            aria-label="Copy share link"
+          >
+            {copied ? <Check size={12} /> : <Link2 size={12} />}
+            {copied ? 'Copied!' : 'Share'}
+          </button>
+
+          {/* Close button */}
+          <button
+            onClick={onClose}
+            className="p-1.5 rounded-full transition-colors"
+            style={{ background: 'rgba(0,0,0,0.07)' }}
+            aria-label="Close"
+            onMouseEnter={e => (e.currentTarget.style.background = 'rgba(0,0,0,0.13)')}
+            onMouseLeave={e => (e.currentTarget.style.background = 'rgba(0,0,0,0.07)')}
+          >
+            <X size={15} className="text-gray-600" />
+          </button>
+        </div>
       </div>
 
       {/* ── Hero price card ─────────────────────────────────────────────── */}
@@ -130,10 +174,10 @@ function SheetContent({ neighbourhood, filters, onClose }: SheetContentProps) {
       >
         {/* Tier badge */}
         <span
-          className="absolute top-3 right-3 text-[9px] font-bold tracking-widest px-2 py-0.5 rounded-full"
+          className="absolute top-3 right-3 text-[9px] font-bold tracking-widest px-2 py-0.5 rounded-full uppercase"
           style={{ background: `${heroColor}25`, color: heroColor }}
         >
-          {heroLabel}
+          {heroLabel} Market
         </span>
 
         <p className="text-[10px] font-semibold tracking-widest mb-1 uppercase"
@@ -155,19 +199,21 @@ function SheetContent({ neighbourhood, filters, onClose }: SheetContentProps) {
             <TrendingUp size={11} />
             +${heroDiff.toLocaleString()} · +{heroDiffPct}%
           </div>
-          <span className="text-[11px] text-gray-400">2021 → 2026</span>
+          <span className="text-[11px] text-gray-400">
+            2021 → 2026 @ {growthRate.toFixed(1)}% p.a.
+          </span>
         </div>
       </div>
 
       {/* ── Unit type comparison grid ────────────────────────────────────── */}
       <p className="text-[9px] font-bold tracking-widest text-gray-400 uppercase mb-2 px-1">
-        All Unit Types · {year}
+        All Unit Types · {year} {year === 2026 ? `(+${growthRate.toFixed(1)}% p.a.)` : ''}
       </p>
 
       <div className="flex flex-col gap-1">
         {UNIT_DEFS.map(({ type, icon: Icon, label }) => {
-          const r2021   = effectiveRent(neighbourhood.avgRent2021, type);
-          const r2026   = effectiveRent(neighbourhood.estimatedRent2026, type);
+          const r2021   = baseRent(neighbourhood.avgRent2021, type);
+          const r2026   = projectedRent(neighbourhood.avgRent2021, type, growthRate);
           const display = year === 2021 ? r2021 : r2026;
           const diff    = r2026 - r2021;
           const diffPct = Math.round((diff / r2021) * 100);
@@ -183,7 +229,6 @@ function SheetContent({ neighbourhood, filters, onClose }: SheetContentProps) {
                 border: active ? `1px solid ${color}25` : '1px solid transparent',
               }}
             >
-              {/* Icon */}
               <div
                 className="flex items-center justify-center w-8 h-8 rounded-xl shrink-0"
                 style={{ background: active ? `${color}20` : 'rgba(0,0,0,0.05)' }}
@@ -191,25 +236,17 @@ function SheetContent({ neighbourhood, filters, onClose }: SheetContentProps) {
                 <Icon size={15} style={{ color: active ? color : '#9CA3AF' }} />
               </div>
 
-              {/* Label */}
               <div className="flex-1 min-w-0">
                 <p
                   className="text-sm leading-tight"
-                  style={{
-                    fontWeight: active ? 700 : 500,
-                    color: active ? '#111827' : '#6B7280',
-                  }}
+                  style={{ fontWeight: active ? 700 : 500, color: active ? '#111827' : '#6B7280' }}
                 >
                   {label}
                 </p>
               </div>
 
-              {/* Price + diff */}
               <div className="text-right shrink-0">
-                <p
-                  className="text-sm font-bold leading-tight"
-                  style={{ color: active ? color : '#374151' }}
-                >
+                <p className="text-sm font-bold leading-tight" style={{ color: active ? color : '#374151' }}>
                   ${display.toLocaleString()}
                 </p>
                 <p className="text-[10px] font-medium mt-0.5" style={{ color: '#9CA3AF' }}>
@@ -217,12 +254,8 @@ function SheetContent({ neighbourhood, filters, onClose }: SheetContentProps) {
                 </p>
               </div>
 
-              {/* Active dot */}
               {active && (
-                <div
-                  className="w-1.5 h-1.5 rounded-full shrink-0"
-                  style={{ background: color }}
-                />
+                <div className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: color }} />
               )}
             </div>
           );

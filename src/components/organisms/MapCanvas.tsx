@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { MapContainer, TileLayer, GeoJSON } from 'react-leaflet';
+import { MapContainer, TileLayer, GeoJSON, ZoomControl } from 'react-leaflet';
 import type {
   GeoJSON as LeafletGeoJSON,
   Layer,
@@ -69,7 +69,7 @@ function buildTooltipHtml(
       <p class="rent-tooltip-value" style="color:${color}">
         $${effectiveRent.toLocaleString()}
       </p>
-      <p class="rent-tooltip-label">${year} EST. RENT / MO</p>
+      <p class="rent-tooltip-label">${year} PROJECTED RENT / MO</p>
     </div>`;
 }
 
@@ -212,8 +212,9 @@ export function MapCanvas({ rentData, filters, onNeighbourhoodSelect }: MapCanva
       center={TORONTO_CENTER}
       zoom={DEFAULT_ZOOM}
       style={{ height: '100%', width: '100%' }}
-      zoomControl={true}
+      zoomControl={false}
     >
+      <ZoomControl position="bottomright" />
       <TileLayer
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'

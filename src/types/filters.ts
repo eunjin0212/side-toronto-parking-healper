@@ -5,6 +5,8 @@ export interface Filters {
   year: Year;
   unitType: UnitType;
   priceRange: [number, number];
+  /** Annual growth rate as a percentage, e.g. 3.5 means 3.5% CAGR. */
+  growthRate: number;
 }
 
 /**
@@ -18,6 +20,7 @@ export const DEFAULT_FILTERS: Filters = {
   year: 2026,
   unitType: '1br',
   priceRange: [0, PRICE_CAP],
+  growthRate: 3.5, // realistic 2026 market correction vs the 7% 2021-2023 peak
 };
 
 /** Multipliers are relative to 1BR average (the census baseline). */
