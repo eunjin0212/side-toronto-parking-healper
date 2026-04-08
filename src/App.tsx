@@ -38,6 +38,7 @@ function App() {
       />
       <RentBottomSheet
         neighbourhood={selectedNeighbourhood}
+        filters={filters}
         onClose={() => setSelectedNeighbourhood(null)}
       />
     </div>
