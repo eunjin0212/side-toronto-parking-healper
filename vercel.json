@@ -1,0 +1,12 @@
+{
+  "rewrites": [
+    {
+      "source": "/toronto-api/:path*",
+      "destination": "https://ckan0.cf.opendata.inter.prod-toronto.ca/:path*"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}
